@@ -1,0 +1,21 @@
+{
+  "name": "cecilia-ai-reply",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cecilia plugin: candidate replies to the open chat, written by a local model",
+  "type": "module",
+  "scripts": {
+    "build": "tsdown && vite build",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@acidify/cecilia-plugin-sdk": "^0.2.0",
+    "@tanstack/react-query": "5.105.2",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.0",
+    "react": "19.3.1",
+    "tsdown": "^0.23.10",
+    "typescript": "7.0.2",
+    "vite": "8.3.5"
+  }
+}

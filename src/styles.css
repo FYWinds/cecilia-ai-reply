@@ -1,0 +1,125 @@
+/* Cecilia's own colour variables throughout, so the panel follows its theme, accent and colour mode. */
+
+.air-icon {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+
+.air-trigger {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 9999px;
+  color: var(--muted);
+}
+
+.air-trigger:hover:not([data-disabled="true"]) {
+  color: var(--foreground);
+}
+
+.air-trigger--open {
+  background-color: var(--default);
+  color: var(--foreground);
+}
+
+/* No model to ask. The button still opens the panel, which says so. */
+.air-trigger--offline {
+  opacity: 0.4;
+}
+
+.air-popover {
+  width: 22rem;
+  max-width: calc(100vw - 2rem);
+}
+
+.air-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: min(28rem, calc(100vh - 14rem));
+  padding: 0.625rem;
+}
+
+.air-head {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.air-persona {
+  min-width: 0;
+  flex: 1;
+}
+
+.air-tool {
+  width: 2rem;
+  min-width: 2rem;
+  height: 2rem;
+  border-radius: 9999px;
+  color: var(--muted);
+}
+
+.air-tool:hover:not([data-disabled="true"]) {
+  color: var(--foreground);
+}
+
+/* Tall enough for every state, so the panel keeps its size while a round is under way. */
+.air-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 7rem;
+  overflow-y: auto;
+}
+
+.air-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.air-reply {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.625rem;
+  border: 0;
+  border-radius: 0.625rem;
+  background-color: var(--default);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: background-color 140ms ease-out;
+}
+
+.air-reply:hover {
+  background-color: var(--default-hover);
+}
+
+.air-reply:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.air-note {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  padding: 0.75rem 0.5rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.air-note--danger {
+  color: var(--danger);
+}

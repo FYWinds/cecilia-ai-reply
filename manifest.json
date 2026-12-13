@@ -1,0 +1,94 @@
+{
+  "$schema": "./node_modules/@acidify/cecilia-plugin-sdk/manifest.schema.json",
+  "apiVersion": 1,
+  "id": "ai-reply",
+  "name": "AI 回复",
+  "description": "让本机模型按当前会话的聊天记录写几条候选回复，点一条填进输入框",
+  "version": "1.0.0",
+  "author": "FYWinds",
+  "permissions": ["chat:read", "network"],
+  "main": "main.mjs",
+  "renderer": "renderer.mjs",
+  "styles": "styles.css",
+  "defaultConfig": {
+    "baseUrl": "http://127.0.0.1:8080/v1",
+    "model": "",
+    "promptDir": "D:\\Codes\\vibe\\cecilia-ai-reply\\prompts",
+    "count": 3,
+    "contextMessages": 90,
+    "temperature": 0.9,
+    "maxTokens": 8000,
+    "thinking": true,
+    "timeoutSeconds": 60,
+    "persona": ""
+  },
+  "configSchema": {
+    "baseUrl": {
+      "type": "string",
+      "title": "模型地址",
+      "description": "OpenAI 兼容接口，到 /v1 为止",
+      "default": "http://127.0.0.1:8080/v1",
+      "monospace": true
+    },
+    "model": {
+      "type": "string",
+      "title": "模型名",
+      "description": "留空用服务的默认模型",
+      "default": "",
+      "monospace": true
+    },
+    "promptDir": {
+      "type": "string",
+      "title": "提示词文件夹",
+      "description": "放 system-prompt.md 和 personas 文件夹（一个 .md 一张人设卡），每次生成时读取",
+      "default": "D:\\Codes\\vibe\\cecilia-ai-reply\\prompts",
+      "monospace": true
+    },
+    "count": {
+      "type": "number",
+      "title": "候选条数",
+      "default": 3,
+      "min": 1,
+      "max": 8,
+      "step": 1
+    },
+    "contextMessages": {
+      "type": "number",
+      "title": "带上的聊天记录条数",
+      "default": 90,
+      "min": 5,
+      "max": 300,
+      "step": 5
+    },
+    "temperature": {
+      "type": "number",
+      "title": "温度",
+      "default": 0.9,
+      "min": 0,
+      "max": 2,
+      "step": 0.1
+    },
+    "maxTokens": {
+      "type": "number",
+      "title": "输出上限（token）",
+      "description": "开着思考时，思考的内容也算在里面",
+      "default": 8000,
+      "min": 100,
+      "max": 32000,
+      "step": 100
+    },
+    "thinking": {
+      "type": "boolean",
+      "title": "让模型先思考",
+      "default": true
+    },
+    "timeoutSeconds": {
+      "type": "number",
+      "title": "等待上限（秒）",
+      "default": 60,
+      "min": 5,
+      "max": 600,
+      "step": 5
+    }
+  }
+}
