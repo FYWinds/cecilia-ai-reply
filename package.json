@@ -1,15 +1,16 @@
 {
   "name": "cecilia-ai-reply",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "Cecilia plugin: candidate replies to the open chat, written by a local model",
+  "description": "Cecilia plugin: candidate replies to the open chat, written by a model behind an OpenAI-compatible API",
+  "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
     "build": "tsdown && vite build",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@acidify/cecilia-plugin-sdk": "^0.2.0",
+    "@acidify/cecilia-plugin-sdk": "0.22.1",
     "@tanstack/react-query": "5.105.2",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.0",

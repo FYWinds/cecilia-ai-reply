@@ -16,7 +16,8 @@ const noPersona = ':none';
 
 const unavailable = {
   loading: '模型还在加载',
-  down: '本地模型没启动',
+  denied: '模型服务不认这个 API key',
+  down: '连不上模型服务',
 } satisfies Record<Exclude<ModelState, 'ready'>, string>;
 
 interface ReplyPopoverProps {
@@ -53,7 +54,7 @@ export function ReplyPopover({ toolbar, ctx }: ReplyPopoverProps) {
       const probe = await status.refetch();
       if (probe.error) throw probe.error;
       if (probe.data !== 'ready') return null;
-      excerpt.current ??= loadChat(ctx, peer, ctx.config.get<Settings>().contextMessages).catch((error: unknown) => {
+      excerpt.current ??= loadChat(ctx, peer, ctx.config.get<Settings>()).catch((error: unknown) => {
         excerpt.current = null;
         throw error;
       });

@@ -11,5 +11,7 @@ export default defineConfig({
   dts: false,
   // `electron` is Cecilia's own at run time; the SDK's `defineMainPlugin` is all that gets bundled.
   deps: { neverBundle: ['electron'], onlyBundle: ['@acidify/cecilia-plugin-sdk'] },
+  // The prompts a new install starts out with.
+  copy: [{ from: 'prompts/**', to: 'dist/prompts', flatten: false }],
   outExtensions: () => ({ js: '.mjs' }),
 });

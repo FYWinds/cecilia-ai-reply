@@ -1,9 +1,18 @@
 import type { ChatMessage, Peer, Segment } from '@acidify/cecilia-plugin-sdk/model';
 import type { RendererExtensionContext } from '@acidify/cecilia-plugin-sdk/renderer';
 
-import type { ChatExcerpt, ChatLine } from './protocol.ts';
+import { type ChatExcerpt, type ChatImage, type ChatLine, imageMark, type Settings } from './protocol.ts';
 
-/** A segment as the model reads it. What a text model cannot see becomes a placeholder; notices say nothing. */
+type ImageSegment = Extract<Segment, { type: 'image' }>;
+
+/** A message before it is known which pictures the model gets: its text, and each picture it may be shown, in place. */
+interface Draft {
+  name: string;
+  me: boolean;
+  pieces: (string | ImageSegment)[];
+}
+
+/** A segment as the model reads it. What it is not shown becomes a placeholder; notices say nothing. */
 function segmentText(segment: Segment): string {
   switch (segment.type) {
     case 'text':
@@ -41,40 +50,75 @@ function segmentText(segment: Segment): string {
   }
 }
 
-/** A message as one line of text; a reply names what it answers. */
-function messageText(message: ChatMessage): string {
-  const parts = message.segments.map((segment) => {
-    if (segment.type !== 'reply') return segmentText(segment);
-    const quoted = segment.segments.map(segmentText).join('').replace(/\s+/g, ' ').trim().slice(0, 40);
-    return `（回复 ${segment.senderName || '某人'}${quoted ? `：${quoted}` : ''}）`;
+/**
+ * The message as a draft, or nothing for one that says nothing or never reached the chat. A reply names what it
+ * answers; a picture quoted there stays a placeholder, the message it stands in being close by as a rule.
+ */
+function draftOf(message: ChatMessage, shown: (image: ImageSegment) => boolean): Draft[] {
+  if (message.status === 'recalled' || message.status === 'failed') return [];
+  const pieces = message.segments.map((segment) => {
+    if (segment.type === 'image' && shown(segment)) return segment;
+    let text = segmentText(segment);
+    if (segment.type === 'reply') {
+      const quoted = segment.segments.map(segmentText).join('').replace(/\s+/g, ' ').trim().slice(0, 40);
+      text = `（回复 ${segment.senderName || '某人'}${quoted ? `：${quoted}` : ''}）`;
+    }
+    // The mark is the plugin's to place.
+    return text.replaceAll(imageMark, '');
   });
-  return parts.join('').replace(/\s+/g, ' ').trim();
+  if (!pieces.some((piece) => typeof piece !== 'string' || piece.trim())) return [];
+  return [{ name: message.sender.name || String(message.sender.uin), me: message.outgoing, pieces }];
 }
 
-/** The message as a line of the excerpt, or nothing for one that says nothing or never reached the chat. */
-function lineOf(message: ChatMessage): ChatLine[] {
-  if (message.status === 'recalled' || message.status === 'failed') return [];
-  const text = messageText(message);
-  return text ? [{ name: message.sender.name || String(message.sender.uin), me: message.outgoing, text }] : [];
+/** The draft as one line of text, with the pictures that have an address marked in it. */
+function lineOf({ name, me, pieces }: Draft, urls: Map<ImageSegment, string>): ChatLine {
+  const images: ChatImage[] = [];
+  const text = pieces
+    .map((piece) => {
+      if (typeof piece === 'string') return piece;
+      const url = urls.get(piece);
+      if (!url) return segmentText(piece);
+      images.push({ id: piece.fileId, url });
+      return segmentText(piece) + imageMark;
+    })
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return { name, me, text, images };
 }
 
 /**
- * The newest `limit` lines of a chat. Cecilia hands history out a page at a time, newest first, and asks the server
- * for the newest page, so this is worth keeping while nothing new has arrived.
+ * The newest lines of a chat, with the newest of its pictures when the settings have the model see them. Cecilia hands
+ * history out a page at a time, newest first, and asks the server for the newest page, so this is worth keeping while
+ * nothing new has arrived.
  */
-export async function loadChat(ctx: RendererExtensionContext, peer: Peer, limit: number): Promise<ChatExcerpt> {
-  const lines: ChatLine[] = [];
+export async function loadChat(ctx: RendererExtensionContext, peer: Peer, settings: Settings): Promise<ChatExcerpt> {
+  const { contextMessages, vision, visionStickers, maxImages } = settings;
+  const shown = (image: ImageSegment) => vision && (visionStickers || image.subType !== 'sticker');
+  let drafts: Draft[] = [];
   let cursor: number | null = null;
   do {
     const page = await ctx.chat.getMessages(peer, { cursor });
-    lines.unshift(...page.messages.flatMap(lineOf));
+    drafts.unshift(...page.messages.flatMap((message) => draftOf(message, shown)));
     cursor = page.nextCursor;
-  } while (cursor !== null && lines.length < limit);
+  } while (cursor !== null && drafts.length < contextMessages);
+  drafts = drafts.slice(-contextMessages);
+
+  const pictures = drafts.flatMap(({ pieces }) => pieces.filter((piece) => typeof piece !== 'string'));
+  const urls = new Map<ImageSegment, string>();
+  await Promise.all(
+    pictures.slice(Math.max(pictures.length - maxImages, 0)).map(async (image) => {
+      // A picture Cecilia has no address for, as one its server no longer keeps, stays a placeholder.
+      const url = await ctx.media.resolveUrl(image).catch(() => null);
+      if (url) urls.set(image, url);
+    }),
+  );
+
   const conversation = await ctx.chat.getConversation(peer);
   return {
     title: conversation?.name ?? '',
     group: peer.scene === 'group',
     self: ctx.account.getSelf()?.nickname ?? '',
-    lines: lines.slice(-limit),
+    lines: drafts.map((draft) => lineOf(draft, urls)),
   };
 }

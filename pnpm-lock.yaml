@@ -9,8 +9,8 @@ importers:
   .:
     devDependencies:
       '@acidify/cecilia-plugin-sdk':
-        specifier: ^0.2.0
-        version: 0.2.0(@tanstack/react-query@5.105.2(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(vite@8.3.5(@types/node@24.19.5))
+        specifier: 0.22.1
+        version: 0.22.1(@tanstack/react-query@5.105.2(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(vite@8.3.5(@types/node@24.19.5))
       '@tanstack/react-query':
         specifier: 5.105.2
         version: 5.105.2(@types/react@19.3.3)(react@19.3.1)
@@ -35,8 +35,8 @@ importers:
 
 packages:
 
-  '@acidify/cecilia-plugin-sdk@0.2.0':
-    resolution: {integrity: sha512-l2b0YBOupY8Z6u/hRSdtfRq65cxzPHv6INc6A+3vQTHugMPTEr/o84PdQSS0KHtMwpW+XoWsoOei1pXsa/Oj7A==}
+  '@acidify/cecilia-plugin-sdk@0.22.1':
+    resolution: {integrity: sha512-BMh0OZquFV0FfUWeqWx99hFoTcaXYbrxHXOvN2At429o1AlWNqk5Buk9fsPov+kUtqj0e8ccFpyzupxgJB9+Fw==}
     peerDependencies:
       '@tanstack/react-query': '>=5.0.0'
       react: '>=19.0.0'
@@ -750,7 +750,7 @@ packages:
 
 snapshots:
 
-  '@acidify/cecilia-plugin-sdk@0.2.0(@tanstack/react-query@5.105.2(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(vite@8.3.5(@types/node@24.19.5))':
+  '@acidify/cecilia-plugin-sdk@0.22.1(@tanstack/react-query@5.105.2(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(vite@8.3.5(@types/node@24.19.5))':
     optionalDependencies:
       '@tanstack/react-query': 5.105.2(@types/react@19.3.3)(react@19.3.1)
       react: 19.3.1

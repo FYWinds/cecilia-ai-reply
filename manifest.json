@@ -3,23 +3,26 @@
   "apiVersion": 1,
   "id": "ai-reply",
   "name": "AI 回复",
-  "description": "让本机模型按当前会话的聊天记录写几条候选回复，点一条填进输入框",
-  "version": "1.0.0",
+  "description": "让模型按当前会话的聊天记录写几条候选回复，点一条填进输入框",
+  "version": "1.1.0",
   "author": "FYWinds",
-  "permissions": ["chat:read", "network"],
+  "permissions": ["chat:read", "media:read", "network", "secrets", "cache"],
   "main": "main.mjs",
   "renderer": "renderer.mjs",
   "styles": "styles.css",
   "defaultConfig": {
     "baseUrl": "http://127.0.0.1:8080/v1",
     "model": "",
-    "promptDir": "D:\\Codes\\vibe\\cecilia-ai-reply\\prompts",
+    "promptDir": "",
     "count": 3,
     "contextMessages": 90,
     "temperature": 0.9,
     "maxTokens": 8000,
     "thinking": true,
     "timeoutSeconds": 60,
+    "vision": false,
+    "visionStickers": true,
+    "maxImages": 10,
     "persona": ""
   },
   "configSchema": {
@@ -29,6 +32,12 @@
       "description": "OpenAI 兼容接口，到 /v1 为止",
       "default": "http://127.0.0.1:8080/v1",
       "monospace": true
+    },
+    "apiKey": {
+      "type": "secret",
+      "title": "API key",
+      "description": "按 OpenAI 的格式放在 Authorization: Bearer 里；不需要认证就留空",
+      "placeholder": "sk-…"
     },
     "model": {
       "type": "string",
@@ -40,8 +49,9 @@
     "promptDir": {
       "type": "string",
       "title": "提示词文件夹",
-      "description": "放 system-prompt.md 和 personas 文件夹（一个 .md 一张人设卡），每次生成时读取",
-      "default": "D:\\Codes\\vibe\\cecilia-ai-reply\\prompts",
+      "description": "放 system-prompt.md 和 personas 文件夹（一个 .md 一张人设卡），每次生成时读取。留空用插件自己的文件夹，第一次用时放进自带的提示词",
+      "default": "",
+      "placeholder": "留空用插件自己的文件夹",
       "monospace": true
     },
     "count": {
@@ -89,6 +99,27 @@
       "min": 5,
       "max": 600,
       "step": 5
+    },
+    "vision": {
+      "type": "boolean",
+      "title": "让模型看图",
+      "description": "把聊天记录里最新的几张图一起发给模型，模型要支持图片输入",
+      "default": false
+    },
+    "visionStickers": {
+      "type": "boolean",
+      "title": "动画表情也给模型看",
+      "description": "开着「让模型看图」时才有用",
+      "default": true
+    },
+    "maxImages": {
+      "type": "number",
+      "title": "最多带几张图",
+      "description": "只带最新的这么多张，其余的仍是 [图片] 占位",
+      "default": 10,
+      "min": 1,
+      "max": 50,
+      "step": 1
     }
   }
 }
