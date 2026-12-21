@@ -14,10 +14,19 @@ import {
   type ModelState,
   type Settings,
 } from './protocol.ts';
-import { completionText, parseReplies, repliesSchema } from './replies.ts';
-
-/** How long the server gets to show it is there. A local one answers at once; without one, this is the whole wait. */
-const probeTimeoutMs = 1000;
+import {
+  buildGenerateRequest,
+  ConfigError,
+  type ContentPart,
+  extractText,
+  type ImageData,
+  isAuthError,
+  normalizeProtocol,
+  probeRequest,
+  probeTimeoutMs,
+  supportsImageType,
+} from './providers.ts';
+import { parseReplies } from './replies.ts';
 
 /** The largest picture the model is sent. A server scales pictures down itself, but has to be sent all of one first. */
 const maxImageBytes = 10 * 1024 * 1024;
@@ -49,13 +58,7 @@ class Failure extends Error {}
 export default defineMainPlugin({
   activate(ctx) {
     const settings = () => ctx.config.get<Settings>();
-    const endpoint = (path: string) => `${settings().baseUrl.replace(/\/+$/, '')}${path}`;
-
-    /** The API key as OpenAI-style servers take it; nothing without one. */
-    const authorization = async (): Promise<Record<string, string>> => {
-      const key = await ctx.secrets.get('apiKey');
-      return key ? { authorization: `Bearer ${key}` } : {};
-    };
+    const apiKey = async () => (await ctx.secrets.get('apiKey'))?.trim() || undefined;
 
     /**
      * The folder of the prompt files: the one the settings name, else one Cecilia keeps for the plugin, which starts
@@ -88,8 +91,8 @@ export default defineMainPlugin({
       }
     };
 
-    /** The picture as a data URL; nothing for one that cannot be had, is no picture a model reads, or is too large. */
-    const download = async ({ url }: ChatImage, signal: AbortSignal) => {
+    /** The picture as raw base64 + MIME type; nothing for one that cannot be had, is unsupported, or is too large. */
+    const download = async ({ url }: ChatImage, signal: AbortSignal): Promise<ImageData | undefined> => {
       try {
         // Cecilia's fetch takes no data URL, which is what its mock account gives for a picture.
         const response = await (url.startsWith('data:') ? fetch(url, { signal }) : ctx.net.fetch(url, { signal }));
@@ -98,19 +101,21 @@ export default defineMainPlugin({
           return undefined;
         }
         const bytes = Buffer.from(await response.arrayBuffer());
-        const type = imageType(bytes);
-        return type && bytes.length <= maxImageBytes ? `data:${type};base64,${bytes.toString('base64')}` : undefined;
+        const mediaType = imageType(bytes);
+        return mediaType && bytes.length <= maxImageBytes ? { mediaType, base64: bytes.toString('base64') } : undefined;
       } catch {
         return undefined;
       }
     };
 
     // The pictures of the last round, by id: the next round is as a rule about the same stretch of the same chat.
-    let pictures = new Map<string, string>();
+    let pictures = new Map<string, ImageData>();
 
     /** Asks the model for replies to a chat. The chat goes to the configured server and nowhere else. */
     const generate = async ({ persona, hint, chat }: GenerateInput, cancelled: AbortSignal) => {
-      const { count, model, temperature, maxTokens, thinking, timeoutSeconds } = settings();
+      const current = settings();
+      const protocol = normalizeProtocol(current.protocol);
+      const { count, timeoutSeconds } = current;
       const dir = await promptDir();
       const [prompt, card] = await Promise.all([
         readPrompt(dir, 'system-prompt.md'),
@@ -130,12 +135,15 @@ export default defineMainPlugin({
       const loaded = await Promise.all(
         images.map(async (image) => [image.id, pictures.get(image.id) ?? (await download(image, signal))] as const),
       );
-      pictures = new Map(loaded.filter((entry): entry is [string, string] => entry[1] !== undefined));
+      pictures = new Map(loaded.filter((entry): entry is [string, ImageData] => entry[1] !== undefined));
+      const usablePictures = new Map(
+        [...pictures.entries()].filter(([, image]) => supportsImageType(protocol, image.mediaType)),
+      );
 
       const transcript = chat.lines.map((line) => `${line.me ? '我' : line.name}：${line.text}`).join('\n');
 
       /** What the user message holds: its text, cut where a picture of `shown` stands, with the picture there. */
-      const content = (shown: Map<string, string>) => {
+      const contentParts = (shown: Map<string, ImageData>): ContentPart[] => {
         const user = [
           `${chat.group ? '群聊' : '私聊'}：${chat.title}`,
           chat.self && `我的昵称：${chat.self}`,
@@ -146,45 +154,37 @@ export default defineMainPlugin({
         ]
           .filter(Boolean)
           .join('\n\n');
-        const parts: ({ type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } })[] = [];
+        const parts: ContentPart[] = [];
         let text = '';
         for (const [index, piece] of user.split(imageMark).entries()) {
           if (index > 0) {
             const picture = shown.get(images[index - 1]?.id ?? '');
             if (picture) {
-              parts.push({ type: 'text', text }, { type: 'image_url', image_url: { url: picture } });
+              if (text) parts.push({ type: 'text', text });
+              parts.push({ type: 'image', image: picture });
               text = '';
             }
           }
           text += piece;
         }
-        if (parts.length === 0) return text;
         if (text) parts.push({ type: 'text', text });
         return parts;
       };
 
-      const headers = { 'content-type': 'application/json', ...(await authorization()) };
-      const complete = async (shown: Map<string, string>) => {
+      const key = await apiKey();
+      const complete = async (shown: Map<string, ImageData>) => {
+        let request;
         try {
-          return await ctx.net.fetch(endpoint('/chat/completions'), {
+          request = buildGenerateRequest(current, key, { system, parts: contentParts(shown), count });
+        } catch (error) {
+          if (error instanceof ConfigError) throw new Failure(error.message);
+          throw error;
+        }
+        try {
+          return await ctx.net.fetch(request.url, {
             method: 'POST',
-            headers,
-            body: JSON.stringify({
-              ...(model ? { model } : {}),
-              messages: [
-                { role: 'system', content: system },
-                { role: 'user', content: content(shown) },
-              ],
-              temperature,
-              max_tokens: maxTokens,
-              // Where llama.cpp-style servers read it; they ignore a top-level `enable_thinking`.
-              chat_template_kwargs: { enable_thinking: thinking },
-              response_format: {
-                type: 'json_schema',
-                json_schema: { name: 'replies', strict: true, schema: repliesSchema(count) },
-              },
-              stream: false,
-            }),
+            headers: request.headers,
+            body: request.body,
             signal,
           });
         } catch {
@@ -194,19 +194,34 @@ export default defineMainPlugin({
         }
       };
 
-      let response = await complete(pictures);
-      if (response.status === 400 && pictures.size > 0) {
-        // One picture the server cannot read, or a model that takes none, fails the whole request.
-        ctx.logger.warn(`Asking again without the pictures, turned down with: ${(await response.text()).slice(0, 200)}`);
-        response = await complete(new Map());
+      let response = await complete(usablePictures);
+      let errorText = '';
+      if (!response.ok) {
+        errorText = await response.text();
+        if (isAuthError(protocol, response.status, errorText)) {
+          throw new Failure('模型服务不认这个 API key，检查插件设置');
+        }
+        if (response.status === 400 && usablePictures.size > 0) {
+          // One picture the server cannot read, or a model that takes none, fails the whole request.
+          ctx.logger.warn(`Asking again without the pictures, turned down with: ${errorText.slice(0, 200)}`);
+          response = await complete(new Map());
+          errorText = response.ok ? '' : await response.text();
+        }
       }
-      if (response.status === 401 || response.status === 403) {
-        await response.body?.cancel();
-        throw new Failure('模型服务不认这个 API key，检查插件设置');
+      if (!response.ok) {
+        if (isAuthError(protocol, response.status, errorText)) {
+          throw new Failure('模型服务不认这个 API key，检查插件设置');
+        }
+        throw new Failure(`模型服务返回 ${response.status}：${errorText.slice(0, 200)}`);
       }
-      if (!response.ok) throw new Failure(`模型服务返回 ${response.status}：${(await response.text()).slice(0, 200)}`);
-      const answer = completionText(await response.json());
-      const replies = parseReplies(answer);
+      let payload: unknown;
+      try {
+        payload = await response.json();
+      } catch {
+        throw new Failure('模型服务返回了无法解析的响应');
+      }
+      const answer = extractText(protocol, payload);
+      const replies = parseReplies(answer).slice(0, count);
       if (replies.length < count) {
         // The whole answer as a rule: its end tells whether it was cut short or went off the schema.
         ctx.logger.warn(`Wanted ${count} replies, read ${replies.length} from: ${JSON.stringify(answer.slice(0, 1500))}`);
@@ -216,14 +231,22 @@ export default defineMainPlugin({
     };
 
     ctx.rpc.handle('status', async (): Promise<ModelState> => {
+      const current = settings();
+      const protocol = normalizeProtocol(current.protocol);
       try {
-        const response = await ctx.net.fetch(endpoint('/models'), {
-          headers: await authorization(),
-          signal: AbortSignal.timeout(probeTimeoutMs),
+        const request = probeRequest(current, await apiKey());
+        const response = await ctx.net.fetch(request.url, {
+          headers: request.headers,
+          signal: AbortSignal.timeout(probeTimeoutMs(current.baseUrl)),
         });
+        if (protocol === 'google-generative-ai' && response.status === 400) {
+          const text = await response.text();
+          return isAuthError(protocol, response.status, text) ? 'denied' : 'loading';
+        }
         await response.body?.cancel();
-        if (response.status === 401 || response.status === 403) return 'denied';
-        return response.ok ? 'ready' : 'loading';
+        if (isAuthError(protocol, response.status)) return 'denied';
+        // Relays that omit GET /models answer 404/405; let generation run so the user gets the real endpoint result.
+        return response.ok || response.status === 404 || response.status === 405 ? 'ready' : 'loading';
       } catch {
         return 'down';
       }

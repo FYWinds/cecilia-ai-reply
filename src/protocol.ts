@@ -1,10 +1,14 @@
 // What the two halves of the plugin agree on: the settings, and what the page sends to and gets from the main process.
 
+/** Which wire protocol the configured model server speaks. */
+export type ApiProtocol = 'openai-chat-completions' | 'openai-responses' | 'anthropic-messages' | 'google-generative-ai';
+
 /**
  * The plugin's config: the fields of the settings form, plus what the panel remembers. The API key is not among them:
  * Cecilia keeps it encrypted, for the main process alone.
  */
 export type Settings = {
+  protocol: ApiProtocol;
   baseUrl: string;
   model: string;
   /** The folder of the prompt files; empty for the one Cecilia keeps for the plugin. */
