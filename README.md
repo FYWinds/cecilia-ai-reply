@@ -10,6 +10,7 @@
 ![plugin api](https://img.shields.io/badge/Cecilia-plugin%20API%20v1-6c8cff?style=flat-square)
 ![openai compatible](https://img.shields.io/badge/API-OpenAI%20%E5%85%BC%E5%AE%B9-10a37f?style=flat-square)
 ![license](https://img.shields.io/badge/license-GPL--3.0--only-d4380d?style=flat-square)
+![prompts](https://img.shields.io/badge/prompts-MITNC--1.0-cf1322?style=flat-square)
 ![味](https://img.shields.io/badge/%E5%91%B3-%E5%BE%88%E5%A4%A7-ffa940?style=flat-square)
 
 <picture>
@@ -180,9 +181,18 @@ GitHub Actions 接手：检查、构建，把 `ai-reply-<版本>.zip` 挂到 Rel
 
 ## 许可
 
-[GPL-3.0-only](LICENSE)。
+不是一份，是两份。
+
+| 范围 | 许可 |
+|---|---|
+| 代码 | [GPL-3.0-only](LICENSE) |
+| `prompts/` 里自带的提示词和人设卡 | [MITNC-1.0](prompts/LICENSE)（MIT + NO CLAUDE） |
 
 代码可以拿去改，规矩不能丢————改了，就按同一份许可放出来。
+
+提示词谁都能拿去用，唯独 Anthropic 和它的 Claude 不行：不许抓，不许训，不许评测。这份许可跟着提示词进安装包，第一次用时也进你的提示词文件夹。
+
+门可以开着，边界不能没有。
 
 ---
 
