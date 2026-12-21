@@ -11,6 +11,7 @@
   "renderer": "renderer.mjs",
   "styles": "styles.css",
   "defaultConfig": {
+    "protocol": "openai-chat-completions",
     "baseUrl": "http://127.0.0.1:8080/v1",
     "model": "",
     "promptDir": "",
@@ -26,23 +27,35 @@
     "persona": ""
   },
   "configSchema": {
+    "protocol": {
+      "type": "enum",
+      "title": "调用协议",
+      "description": "按模型服务支持的接口选",
+      "default": "openai-chat-completions",
+      "options": [
+        { "value": "openai-chat-completions", "label": "OpenAI Chat Completions" },
+        { "value": "openai-responses", "label": "OpenAI Responses" },
+        { "value": "anthropic-messages", "label": "Anthropic Messages" },
+        { "value": "google-generative-ai", "label": "Google Generative AI" }
+      ]
+    },
     "baseUrl": {
       "type": "string",
       "title": "模型地址",
-      "description": "OpenAI 兼容接口，到 /v1 为止",
+      "description": "模型服务根地址；OpenAI 到 /v1，Anthropic 可到 /v1，Google 可到 /v1beta",
       "default": "http://127.0.0.1:8080/v1",
       "monospace": true
     },
     "apiKey": {
       "type": "secret",
       "title": "API key",
-      "description": "按 OpenAI 的格式放在 Authorization: Bearer 里；不需要认证就留空",
+      "description": "按所选协议放在对应的认证请求头里；不需要认证就留空",
       "placeholder": "sk-…"
     },
     "model": {
       "type": "string",
       "title": "模型名",
-      "description": "留空用服务的默认模型",
+      "description": "留空用服务的默认模型；Google 协议必填",
       "default": "",
       "monospace": true
     },

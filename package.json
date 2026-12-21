@@ -2,7 +2,7 @@
   "name": "cecilia-ai-reply",
   "version": "1.1.1",
   "private": true,
-  "description": "Cecilia plugin: candidate replies to the open chat, written by a model behind an OpenAI-compatible API",
+  "description": "Cecilia plugin: candidate replies to the open chat, supporting OpenAI Chat/Responses, Anthropic Messages, and Google Generative AI APIs",
   "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {

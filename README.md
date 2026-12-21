@@ -8,7 +8,7 @@
 
 [![release](https://img.shields.io/github/v/release/FYWinds/cecilia-ai-reply?style=flat-square&label=release&color=6c8cff)](https://github.com/FYWinds/cecilia-ai-reply/releases)
 ![plugin api](https://img.shields.io/badge/Cecilia-plugin%20API%20v1-6c8cff?style=flat-square)
-![openai compatible](https://img.shields.io/badge/API-OpenAI%20%E5%85%BC%E5%AE%B9-10a37f?style=flat-square)
+![protocols](https://img.shields.io/badge/API-OpenAI%20%7C%20Anthropic%20%7C%20Google-10a37f?style=flat-square)
 ![license](https://img.shields.io/badge/license-GPL--3.0--only-d4380d?style=flat-square)
 ![prompts](https://img.shields.io/badge/prompts-MITNC--1.0-cf1322?style=flat-square)
 ![味](https://img.shields.io/badge/%E5%91%B3-%E5%BE%88%E5%A4%A7-ffa940?style=flat-square)
@@ -48,7 +48,7 @@
 | **人设卡** | 一个 `.md` 一张卡，文件名就是人设名。面板里换一张，立刻重出 |
 | **看图** | 把聊天里最新的几张图，放在它那条消息的位置上，一起给模型。要在设置里打开 |
 | **额外要求** | 面板里写一句，回车重出。这一轮按你说的来 |
-| **API key** | 按 OpenAI 的格式带 `Authorization: Bearer`。Cecilia 加密存着，不进配置文件 |
+| **API key** | 协议不同，带法不同，各走各的头。Cecilia 加密存着，不进配置文件 |
 | **不卡人** | 同一时间只跑一轮。关面板、换人设、点刷新，上一轮当场取消 |
 
 候选可以多，判断不能乱。几条摆在面前，选哪条，位置在你。
@@ -63,13 +63,14 @@
 
 Cecilia 会把权限列给你看。看清再点————规矩是这么立的。
 
-模型那头，要一个 **OpenAI 兼容** 的服务：
+模型那头，认四种协议。不是哪家都一样，在设置里先选定，再说话：
 
-- `GET /v1/models` 能答。插件每 5 秒看它一眼，就用这个。
-- `POST /v1/chat/completions` 认 `response_format` 的 `json_schema`。候选靠它保证格式，不认就出不来。
-- 请求里还带一个 `chat_template_kwargs.enable_thinking`，llama.cpp 一系的服务读它来开关思考。别家认不认，没测过。
+- **OpenAI Chat Completions**（默认）：`POST /chat/completions`，带 `Authorization: Bearer`。认 `response_format` 的 `json_schema`，另带 `chat_template_kwargs.enable_thinking`，llama.cpp 一系读它来开关思考。
+- **OpenAI Responses**：`POST /responses`，带 `Authorization: Bearer`。用 `instructions`、`input` 和 `text.format` 的 `json_schema`，`store` 关着；推理模型走 `reasoning.effort`，不传温度。
+- **Anthropic Messages**：`POST /v1/messages`，带 `x-api-key` 和 `anthropic-version: 2023-06-01`。用 `output_config.format` 卡结构；开着思考就走 `thinking.budget_tokens`，温度不碰。
+- **Google Generative AI**：`POST /v1beta/models/{model}:generateContent`，带 `x-goog-api-key`。用 `responseMimeType` 配 `responseSchema`，Gemini 2.5 与 3+ 按代次切 `thinkingConfig`。模型名必须填，空着走不通。
 
-实测的只有本机的 llama.cpp 风格服务，在 Cecilia 0.22.1 上。别的服务，先试，再信。
+每 5 秒看它一眼，走各家的 `GET .../models`。接口可以多，规矩不能乱————别的服务，先试，再信。
 
 ## 设置
 
@@ -77,9 +78,10 @@ Cecilia 会把权限列给你看。看清再点————规矩是这么立的
 
 | 项 | 默认 | 说明 |
 |---|---|---|
-| 模型地址 | `http://127.0.0.1:8080/v1` | 到 `/v1` 为止 |
-| API key | 空 | 不需要认证就留空 |
-| 模型名 | 空 | 留空用服务的默认模型 |
+| 调用协议 | OpenAI Chat Completions | OpenAI Chat / Responses、Anthropic、Google 四选一 |
+| 模型地址 | `http://127.0.0.1:8080/v1` | OpenAI 到 `/v1`，Anthropic 和 Google 不写版本号会自己补 |
+| API key | 空 | 随协议放进请求头；不需要认证就留空 |
+| 模型名 | 空 | 留空用服务的默认模型；Google 协议必须填 |
 | 提示词文件夹 | 空 | 留空用插件自己的文件夹，见下一节 |
 | 候选条数 | 3 | 1 到 8 |
 | 带上的聊天记录条数 | 90 | 5 到 300 |
@@ -122,7 +124,7 @@ prompts/
 
 - **看哪些。** 聊天记录里最新的几张，数量在设置里卡。其余的仍是 `[图片]` 占位。
 - **放哪里。** 每张图紧跟在它那条消息后面。谁发的、接的哪句话，模型分得清。
-- **认什么。** JPEG、PNG、GIF、WebP、BMP，单张不超过 10 MB。别的格式、下不到的、过期的，按占位处理，不耽误这一轮。
+- **认什么。** JPEG、PNG、GIF、WebP、BMP，单张不超过 10 MB；具体发哪几种，看所选协议认不认。认不了的、下不到的、过期的，按占位处理，不耽误这一轮。
 - **不看什么。** 引用里的图、合并转发里的图，不发。
 - **被拒了怎么办。** 模型服务因为图片返回 400，插件去掉图片再问一次，日志里记一笔。回复照出，只是这一轮它没看见图。
 
@@ -162,6 +164,7 @@ pnpm typecheck
 | `src/renderer.tsx` `src/ReplyPopover.tsx` | 页面这一半：工具栏按钮和候选面板 |
 | `src/transcript.ts` | 把消息读成模型看的一行行文字，挑出要带的图 |
 | `src/main.ts` | 主进程这一半：读提示词、下载图片、请求模型 |
+| `src/providers.ts` | 四种协议各自怎么问、怎么从回答里取字 |
 | `src/protocol.ts` | 两半之间的约定 |
 | `prompts/` | 打进安装包的默认提示词 |
 
