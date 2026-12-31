@@ -1,37 +1,87 @@
 name: release
+run-name: release ${{ inputs.version || inputs.bump }}
 
-# Pushing the tag `v<version>` publishes a release with the plugin's zip.
+# Run by hand from the Actions tab: bumps the version, builds, commits the bump, and publishes the tag and the release.
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump (current = release the version already in the repository)
+        type: choice
+        options: [patch, minor, major, current]
+        default: patch
+      version:
+        description: Exact version instead of a bump, e.g. 2.0.0 or 2.0.0-beta.1
+        type: string
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
 
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - name: Check the tag against the versions in the repository
+      - name: Require the default branch
+        if: github.ref_name != github.event.repository.default_branch
         run: |
-          manifest="$(jq -r .version manifest.json)"
-          package="$(jq -r .version package.json)"
-          if [ "v$manifest" != "$GITHUB_REF_NAME" ] || [ "$manifest" != "$package" ]; then
-            echo "::error::The tag is $GITHUB_REF_NAME, manifest.json says $manifest and package.json says $package"
-            exit 1
-          fi
+          echo "::error::Run this workflow from the default branch"
+          exit 1
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
         with:
-          version: 12
+          cache: true
       - uses: actions/setup-node@v7
         with:
-          node-version: 26
-          cache: pnpm
+          node-version: 24
+          package-manager-cache: false
+      - name: Set the version
+        id: meta
+        env:
+          BUMP: ${{ inputs.version || inputs.bump }}
+        run: |
+          if [ "$BUMP" != current ]; then
+            npm version "$BUMP" --no-git-tag-version
+            sed -i -E "s/^(  \"version\": )\"[^\"]*\"/\1\"$(jq -r .version package.json)\"/" manifest.json
+          fi
+          version="$(jq -r .version package.json)"
+          if [ "$(jq -r .version manifest.json)" != "$version" ]; then
+            echo "::error::manifest.json and package.json have different versions"
+            exit 1
+          fi
+          if [ "$(jq -r .update.repo manifest.json)" != "$GITHUB_REPOSITORY" ]; then
+            echo "::error::update.repo in manifest.json is not $GITHUB_REPOSITORY"
+            exit 1
+          fi
+          if [ -n "$(git ls-remote --tags origin "refs/tags/v$version")" ]; then
+            echo "::error::v$version is already released"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "zip=$(jq -r .id manifest.json)-$version.zip" >> "$GITHUB_OUTPUT"
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm build
+      - name: Commit the version
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          if ! git diff --quiet -- manifest.json package.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "chore: release $VERSION" -- manifest.json package.json
+            git push
+          fi
+      # Creates the tag together with the release. If this step fails, run the workflow again with `current`.
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" "ai-reply-${GITHUB_REF_NAME#v}.zip" --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+          VERSION: ${{ steps.meta.outputs.version }}
+          ZIP: ${{ steps.meta.outputs.zip }}
+        run: |
+          args=("v$VERSION" "$ZIP" --title "v$VERSION" --generate-notes --target "$(git rev-parse HEAD)")
+          # A prerelease must not become the latest release, which is what the plugin updater reads.
+          if [[ "$VERSION" == *-* ]]; then args+=(--prerelease); fi
+          gh release create "${args[@]}"

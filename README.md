@@ -170,17 +170,16 @@ pnpm typecheck
 
 ## 发版
 
-不是手传，是打标签。
+不是手打标签，是点一下。
 
-1. `manifest.json` 和 `package.json` 的 `version` 改成同一个数。
-2. 提交，打标签 `v<版本>`，推上去。
+1. 改动先合进 `main`。
+2. GitHub 上开 **Actions → release → Run workflow**，选 `patch`、`minor` 或 `major`；要指定版本，就直接填版本号。
 
 ```sh
-git tag v1.1.0
-git push origin main v1.1.0
+gh workflow run release.yml -f bump=patch
 ```
 
-GitHub Actions 接手：检查、构建，把 `ai-reply-<版本>.zip` 挂到 Release 上。标签和版本号对不上，它直接停————版本可以晚发，数不能错。
+GitHub Actions 接手：改 `manifest.json` 和 `package.json` 的版本号，检查，构建，提交，打标签，把 `ai-reply-<版本>.zip` 挂到 Release 上。两个版本号对不上，或者这一版发过了，它直接停————版本可以晚发，数不能错。
 
 ## 许可
 
