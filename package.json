@@ -5,12 +5,17 @@
   "description": "Cecilia plugin: candidate replies to the open chat, supporting OpenAI Chat/Responses, Anthropic Messages, and Google Generative AI APIs",
   "license": "GPL-3.0-only",
   "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=24",
+    "pnpm": ">=12 <13"
+  },
   "scripts": {
     "build": "tsdown && vite build",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@acidify/cecilia-plugin-sdk": "0.29.1",
+    "@acidify/cecilia-plugin-sdk": "0.29.4",
     "@tanstack/react-query": "5.105.2",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.0",
